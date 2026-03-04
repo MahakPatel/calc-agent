@@ -1,14 +1,11 @@
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.responses import JSONResponse
-import asyncio
+# api/main.py
+import json
 import ast
 import operator as op
 
-app = FastAPI()
-
 AGENT_NAME = "CalcAgent"
 
-# Supported operators for safe eval
+# Supported operators
 operators = {
     ast.Add: op.add,
     ast.Sub: op.sub,
@@ -37,31 +34,38 @@ def eval_(node):
     else:
         raise TypeError(node)
 
-@app.get("/")
-async def root():
-    return {"message": f"{AGENT_NAME} is running!"}
+# Vercel serverless handler
+def handler(request):
+    """request: dict with keys 'method', 'query', 'body'"""
+    path = request.get("url", "")
+    body = request.get("body", {})
 
-# Chat endpoint
-@app.post("/chat")
-async def chat(message: dict):
-    text = message.get("text", "").strip()
-    if not text:
-        return {"response": "Send a math expression like '2 + 3 * 4'."}
-    result = safe_eval(text)
-    return {"response": f"Result: {result}"}
+    # Root endpoint
+    if path.endswith("/main"):
+        return {
+            "statusCode": 200,
+            "body": json.dumps({
+                "message": f"{AGENT_NAME} is running! Send math expressions to /main/chat"
+            })
+        }
 
-# Streaming WebSocket
-@app.websocket("/ws")
-async def websocket_endpoint(ws: WebSocket):
-    await ws.accept()
-    try:
-        while True:
-            msg = await ws.receive_text()
-            result = safe_eval(msg)
-            response = f"Result: {result}"
-            for ch in response:
-                await ws.send_text(ch)
-                await asyncio.sleep(0.05)
-            await ws.send_text("\n")
-    except WebSocketDisconnect:
-        print("Client disconnected")
+    # Chat endpoint
+    if path.endswith("/main/chat"):
+        text = body.get("text", "")
+        if not text:
+            return {
+                "statusCode": 200,
+                "body": json.dumps({
+                    "response": "Send a math expression like '2 + 3 * 4'."
+                })
+            }
+        result = safe_eval(text)
+        return {
+            "statusCode": 200,
+            "body": json.dumps({
+                "response": f"Result: {result}"
+            })
+        }
+
+    # Fallback 404
+    return {"statusCode": 404, "body": "Not Found"}
