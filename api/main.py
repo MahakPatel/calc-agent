@@ -5,7 +5,6 @@ import operator as op
 
 AGENT_NAME = "CalcAgent"
 
-# Supported operators
 operators = {
     ast.Add: op.add,
     ast.Sub: op.sub,
@@ -15,7 +14,6 @@ operators = {
     ast.Mod: op.mod
 }
 
-# Safe evaluation
 def safe_eval(expr):
     try:
         tree = ast.parse(expr, mode='eval')
@@ -34,14 +32,15 @@ def eval_(node):
     else:
         raise TypeError(node)
 
-# Vercel serverless handler
 def handler(request):
-    """request: dict with keys 'method', 'query', 'body'"""
-    path = request.get("url", "")
+    """
+    request: dict with keys 'method', 'body', 'url'
+    """
+    url = request.get("url", "")
     body = request.get("body", {})
 
-    # Root endpoint
-    if path.endswith("/main"):
+    # Root
+    if url.endswith("/main"):
         return {
             "statusCode": 200,
             "body": json.dumps({
@@ -50,7 +49,7 @@ def handler(request):
         }
 
     # Chat endpoint
-    if path.endswith("/main/chat"):
+    if url.endswith("/main/chat"):
         text = body.get("text", "")
         if not text:
             return {
@@ -67,5 +66,5 @@ def handler(request):
             })
         }
 
-    # Fallback 404
+    # Anything else
     return {"statusCode": 404, "body": "Not Found"}
